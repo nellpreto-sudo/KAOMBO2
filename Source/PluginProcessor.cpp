@@ -75,10 +75,12 @@ void KAOMBO2AudioProcessor::prepareToPlay(double sampleRate, int)
     mudGain.reset(currentSampleRate, ramp);
     harmonicMix.reset(currentSampleRate, ramp);
     clipDrive.reset(currentSampleRate, ramp);
+    outputGain.reset(currentSampleRate, ramp);
     subGain.setCurrentAndTargetValue(1.0f);
     mudGain.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(-2.0f));
     harmonicMix.setCurrentAndTargetValue(0.25f);
     clipDrive.setCurrentAndTargetValue(1.5f);
+    outputGain.setCurrentAndTargetValue(1.0f);
     meterSub = meterPunch = meterTone = meterMud = meterPresence = meterAttack = meterPeak = 0.0f;
 }
 
@@ -131,6 +133,17 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     mudGain.setTargetValue(juce::Decibels::decibelsToGain(mudDb));
     harmonicMix.setTargetValue(harm);
     clipDrive.setTargetValue(drive);
+    outputGain.setTargetValue(output);
+    subGain.skip(samples);
+    mudGain.skip(samples);
+    harmonicMix.skip(samples);
+    clipDrive.skip(samples);
+    outputGain.skip(samples);
+    const float blockSubGain = subGain.getCurrentValue();
+    const float blockMudGain = mudGain.getCurrentValue();
+    const float blockHarmonicMix = harmonicMix.getCurrentValue();
+    const float blockDrive = clipDrive.getCurrentValue();
+    const float blockOutputGain = outputGain.getCurrentValue();
 
     for (int ch = 0; ch < getTotalNumOutputChannels(); ++ch)
         if (ch >= channels) buffer.clear(ch, 0, samples);
@@ -164,10 +177,10 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             const float attackBand = low5000 - low2000;
             const float toneBand = low1500 - low120;
 
-            const float sg = subGain.getNextValue();
-            const float mg = mudGain.getNextValue();
-            const float hm = harmonicMix.getNextValue();
-            const float d = clipDrive.getNextValue();
+            const float sg = blockSubGain;
+            const float mg = blockMudGain;
+            const float hm = blockHarmonicMix;
+            const float d = blockDrive;
 
             // Fundamental/sub control: only the low band is gain-adjusted.
             float y = x + subBand * (sg - 1.0f);
@@ -181,7 +194,7 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
             // Gentle final soft clip; drive is bounded and output gain is smoothed by host automation.
             const float clipped = std::tanh(y * d) / std::tanh(d);
-            y = clipped * output;
+            y = clipped * blockOutputGain;
             data[n] = y;
 
             const float absY = std::abs(y);
