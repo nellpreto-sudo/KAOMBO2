@@ -1,4 +1,4 @@
-name: Windows build
+name: Windows VST3 build
 
 on:
   push:
@@ -19,3 +19,22 @@ jobs:
 
       - name: Build VST3
         run: cmake --build build --config Release --target KAOMBO2_VST3 --parallel
+
+      - name: Verify VST3 bundle
+        shell: pwsh
+        run: |
+          $plugin = "build/KAOMBO2_artefacts/Release/VST3/KAOMBO2.vst3"
+          if (!(Test-Path $plugin)) {
+            Write-Error "VST3 bundle not found at $plugin"
+            Get-ChildItem -Path build -Recurse -Directory | Select-Object -ExpandProperty FullName
+            exit 1
+          }
+          Get-ChildItem $plugin -Recurse | Select-Object FullName, Length
+
+      - name: Upload VST3 bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAOMBO2-Windows-x64-VST3
+          path: build/KAOMBO2_artefacts/Release/VST3/KAOMBO2.vst3/
+          if-no-files-found: error
+          retention-days: 14
