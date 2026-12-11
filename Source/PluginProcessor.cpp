@@ -96,6 +96,17 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     const int samples = buffer.getNumSamples();
 
     const auto hpfHz = parameters.getRawParameterValue("HPF")->load();
+    if (std::abs(hpfHz - lastHpfHz) > 0.01f)
+    {
+        for (auto& state : states)
+        {
+            state.hpSub1.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub2.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub3.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub4.setLowpass(hpfHz, currentSampleRate);
+        }
+        lastHpfHz = hpfHz;
+    }
     const auto subDb = parameters.getRawParameterValue("SUB")->load();
     const auto mudDb = parameters.getRawParameterValue("MUD")->load();
     const auto harm = parameters.getRawParameterValue("HARM")->load() * 0.01f;
