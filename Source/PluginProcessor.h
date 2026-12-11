@@ -56,18 +56,18 @@ private:
 
     struct ChannelState
     {
-        OnePole hpSub, lp60, lp120, lp150, lp350, lp700, lp1500, lp2000, lp5000;
+        OnePole hpSub1, hpSub2, hpSub3, hpSub4, lp60, lp120, lp150, lp350, lp700, lp1500, lp2000, lp5000;
         float envelopeSub = 0.0f, envelopePunch = 0.0f, envelopeTone = 0.0f;
         float envelopeMud = 0.0f, envelopePresence = 0.0f, envelopeAttack = 0.0f;
     };
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     static float toDb(float value) noexcept;
-    void updateMeter(const ChannelState& s, float peak) noexcept;
 
     std::array<ChannelState, 2> states {};
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> subGain, mudGain, harmonicMix, clipDrive;
     double currentSampleRate = 44100.0;
+    float lastHpfHz = 24.0f;
     float meterSub = 0.0f, meterPunch = 0.0f, meterTone = 0.0f;
     float meterMud = 0.0f, meterPresence = 0.0f, meterAttack = 0.0f, meterPeak = 0.0f;
     std::atomic<float> publishedSub {-100.0f}, publishedPunch {-100.0f}, publishedTone {-100.0f};
