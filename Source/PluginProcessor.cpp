@@ -57,7 +57,10 @@ void KAOMBO2AudioProcessor::prepareToPlay(double sampleRate, int)
     const auto* hpf = parameters.getRawParameterValue("HPF");
     for (auto& s : states)
     {
-        s.hpSub.setLowpass(hpf->load(), currentSampleRate);
+        s.hpSub1.setLowpass(hpf->load(), currentSampleRate);
+        s.hpSub2.setLowpass(hpf->load(), currentSampleRate);
+        s.hpSub3.setLowpass(hpf->load(), currentSampleRate);
+        s.hpSub4.setLowpass(hpf->load(), currentSampleRate);
         s.lp60.setLowpass(60.0f, currentSampleRate);
         s.lp120.setLowpass(120.0f, currentSampleRate);
         s.lp150.setLowpass(150.0f, currentSampleRate);
@@ -107,6 +110,17 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
         lastHpfHz = hpfHz;
     }
+    if (std::abs(hpfHz - lastHpfHz) > 0.01f)
+    {
+        for (auto& state : states)
+        {
+            state.hpSub1.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub2.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub3.setLowpass(hpfHz, currentSampleRate);
+            state.hpSub4.setLowpass(hpfHz, currentSampleRate);
+        }
+        lastHpfHz = hpfHz;
+    }
     const auto subDb = parameters.getRawParameterValue("SUB")->load();
     const auto mudDb = parameters.getRawParameterValue("MUD")->load();
     const auto harm = parameters.getRawParameterValue("HARM")->load() * 0.01f;
@@ -140,7 +154,10 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             const float low1500 = s.lp1500.process(x);
             const float low2000 = s.lp2000.process(x);
             const float low5000 = s.lp5000.process(x);
-            const float subBand = low60 - s.hpSub.process(low60);
+            float subBand = low60 - s.hpSub1.process(low60);
+            subBand -= s.hpSub2.process(subBand);
+            subBand -= s.hpSub3.process(subBand);
+            subBand -= s.hpSub4.process(subBand);
             const float punchBand = low120 - low60;
             const float mudBand = low350 - low150;
             const float presenceBand = low1500 - low700;
@@ -202,7 +219,6 @@ void KAOMBO2AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     publishedAttack.store(toDb(meterAttack), std::memory_order_relaxed);
     publishedPeak.store(juce::Decibels::gainToDecibels(juce::jmax(meterPeak, meterFloor)), std::memory_order_relaxed);
 
-    juce::ignoreUnused(hpfHz);
 }
 
 KAOMBO2AudioProcessor::MeterSnapshot KAOMBO2AudioProcessor::getMeterSnapshot() const noexcept
