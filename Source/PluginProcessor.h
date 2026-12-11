@@ -65,7 +65,7 @@ private:
     static float toDb(float value) noexcept;
 
     std::array<ChannelState, 2> states {};
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> subGain, mudGain, harmonicMix, clipDrive;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> subGain, mudGain, harmonicMix, clipDrive, outputGain;
     double currentSampleRate = 44100.0;
     float lastHpfHz = 24.0f;
     float meterSub = 0.0f, meterPunch = 0.0f, meterTone = 0.0f;
