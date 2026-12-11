@@ -36,6 +36,9 @@ target_sources(KAOMBO2 PRIVATE
     Source/PluginEditor.h
 )
 
+# Generate JuceHeader.h for the source files that include it.
+juce_generate_juce_header(KAOMBO2)
+
 target_compile_definitions(KAOMBO2 PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
