@@ -1,22 +1,33 @@
 #include "PluginEditor.h"
 
+namespace
+{
+const juce::Colour bg (0xff18191c), panel (0xff22252b), muted (0xff9299a5);
+const juce::Colour green (0xff00e676), amber (0xffffb300), red (0xffff5252), blue (0xff2b5b84);
+
+struct Zone { const char* hz; const char* name; float db; };
+}
+
 KAOMBO2AudioProcessorEditor::KAOMBO2AudioProcessorEditor(KAOMBO2AudioProcessor& p)
     : AudioProcessorEditor(&p), audioProcessor(p)
 {
-    setSize(620, 430);
-    title.setText("KAOMBO2", juce::dontSendNotification);
-    title.setFont(juce::Font(juce::FontOptions(30.0f, juce::Font::bold)));
-    title.setColour(juce::Label::textColourId, juce::Colour(0xfff2f4f8));
+    setSize(820, 590);
+    setResizable(true, true);
+    setResizeLimits(680, 500, 1200, 850);
+
+    title.setText("808 TONAL TARGET", juce::dontSendNotification);
+    title.setFont(juce::Font(juce::FontOptions(23.0f, juce::Font::bold)));
+    title.setColour(juce::Label::textColourId, juce::Colour(0xfff4f5f7));
     addAndMakeVisible(title);
 
-    subtitle.setText("808 PROCESSOR  /  X-SKWAD MUZIK", juce::dontSendNotification);
-    subtitle.setFont(juce::Font(juce::FontOptions(11.0f)));
-    subtitle.setColour(juce::Label::textColourId, juce::Colour(0xff8e9aaa));
+    subtitle.setText("KAOMBO2  /  X-SKWAD MUZIK", juce::dontSendNotification);
+    subtitle.setFont(juce::Font(juce::FontOptions(10.5f)));
+    subtitle.setColour(juce::Label::textColourId, muted);
     addAndMakeVisible(subtitle);
 
     configureSlider(hpf, "HPF", "Hz");
-    configureSlider(sub, "SUB", "dB");
-    configureSlider(mud, "MUD", "dB");
+    configureSlider(sub, "SUB GEN", "dB");
+    configureSlider(mud, "MUD CUT", "dB");
     configureSlider(harmonics, "HARMONICS", "%");
     configureSlider(drive, "DRIVE", "x");
     configureSlider(output, "OUTPUT", "dB");
@@ -26,90 +37,172 @@ KAOMBO2AudioProcessorEditor::KAOMBO2AudioProcessorEditor(KAOMBO2AudioProcessor& 
     for (size_t i = 0; i < attachments.size(); ++i)
         attachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.parameters, ids[i], *sliders[i]);
 
-    peakLabel.setColour(juce::Label::textColourId, juce::Colour(0xffc7d0dc));
-    peakLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
+    peakLabel.setColour(juce::Label::textColourId, juce::Colour(0xffdce2e9));
+    peakLabel.setFont(juce::Font(juce::FontOptions(11.5f, juce::Font::bold)));
+    peakLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(peakLabel);
-    startTimerHz(20);
+    startTimerHz(24);
 }
 
 void KAOMBO2AudioProcessorEditor::configureSlider(juce::Slider& s, const juce::String& name, const juce::String& suffix)
 {
     addAndMakeVisible(s);
     s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
-    s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 70, 20);
+    s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 72, 19);
     s.setTextValueSuffix(" " + suffix);
-    s.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe0a52b));
-    s.setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff354252));
-    s.setColour(juce::Slider::thumbColourId, juce::Colour(0xffffc857));
+    s.setColour(juce::Slider::rotarySliderFillColourId, green);
+    s.setColour(juce::Slider::rotarySliderOutlineColourId, juce::Colour(0xff414750));
+    s.setColour(juce::Slider::thumbColourId, juce::Colour(0xfff4f6f8));
     s.setColour(juce::Slider::textBoxTextColourId, juce::Colour(0xffe9edf3));
-    s.setColour(juce::Slider::textBoxBackgroundColourId, juce::Colour(0xff171e28));
-    s.setColour(juce::Slider::textBoxOutlineColourId, juce::Colour(0xff354252));
+    s.setColour(juce::Slider::textBoxBackgroundColourId, panel);
+    s.setColour(juce::Slider::textBoxOutlineColourId, juce::Colour(0xff343941));
     s.setName(name);
 }
 
 void KAOMBO2AudioProcessorEditor::drawMeter(juce::Graphics& g, juce::Rectangle<float> r,
                                              const juce::String& name, float db, float greenLow, float greenHigh)
 {
-    g.setColour(juce::Colour(0xff202a37));
-    g.fillRoundedRectangle(r, 8.0f);
-    auto bar = r.reduced(8.0f, 28.0f);
-    const float norm = juce::jlimit(0.0f, 1.0f, (db + 48.0f) / 48.0f);
-    g.setColour(juce::Colour(0xff111720));
-    g.fillRoundedRectangle(bar, 4.0f);
-    auto fill = bar.withWidth(bar.getWidth() * norm);
-    const bool inGreen = db >= greenLow && db <= greenHigh;
-    g.setColour(inGreen ? juce::Colour(0xff45c486) : (db > greenHigh ? juce::Colour(0xffe45c54) : juce::Colour(0xffd9a441)));
-    g.fillRoundedRectangle(fill, 4.0f);
-    g.setColour(juce::Colour(0xfff0f3f7));
-    g.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::bold)));
-    g.drawText(name, r.removeFromTop(22.0f), juce::Justification::centred);
-    g.setColour(juce::Colour(0xffaab6c5));
+    g.setColour(panel);
+    g.fillRoundedRectangle(r, 7.0f);
+    const bool good = db >= greenLow && db <= greenHigh;
+    const auto c = good ? green : (db > greenHigh ? red : amber);
+    g.setColour(muted);
+    g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
+    g.drawText(name, r.removeFromTop(19.0f), juce::Justification::centred);
+    auto track = r.reduced(9.0f, 5.0f);
+    track.setY(track.getY() + 7.0f);
+    track.setHeight(7.0f);
+    g.setColour(juce::Colour(0xff111316));
+    g.fillRoundedRectangle(track, 3.0f);
+    const float n = juce::jlimit(0.0f, 1.0f, (db + 48.0f) / 48.0f);
+    g.setColour(c);
+    g.fillRoundedRectangle(track.withWidth(track.getWidth() * n), 3.0f);
+    g.setColour(juce::Colour(0xffe4e7eb));
     g.setFont(juce::Font(juce::FontOptions(10.0f)));
-    g.drawText(juce::String(db, 1) + " dB RMS", r.withY(r.getBottom() - 19.0f).withHeight(16.0f), juce::Justification::centred);
+    g.drawText(juce::String(db, 1) + " dB", r.withY(r.getBottom() - 17.0f).withHeight(15.0f), juce::Justification::centred);
 }
 
 void KAOMBO2AudioProcessorEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(juce::Colour(0xff0d1219));
-    g.setColour(juce::Colour(0xffe0a52b));
-    g.fillRoundedRectangle(18.0f, 18.0f, 4.0f, 46.0f, 2.0f);
-    g.setColour(juce::Colour(0xff263241));
-    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(8.0f), 12.0f, 1.0f);
+    g.fillAll(bg);
+    auto bounds = getLocalBounds().toFloat().reduced(10.0f);
+    g.setColour(juce::Colour(0xff30343b));
+    g.drawRoundedRectangle(bounds, 11.0f, 1.0f);
 
-    g.setColour(juce::Colour(0xff8e9aaa));
+    // Header
+    g.setColour(panel);
+    g.fillRoundedRectangle(18.0f, 82.0f, getWidth() - 36.0f, 37.0f, 7.0f);
+    g.setColour(muted);
+    g.setFont(juce::Font(juce::FontOptions(10.0f)));
+    g.drawText("KEY:  SELECT IN HOST / NOTE TRACKING NOT YET ENABLED", 30, 93, getWidth() - 60, 16, juce::Justification::left);
+    g.drawText("REF:  NEUTRAL", getWidth() - 160, 93, 130, 16, juce::Justification::right);
+
+    // Spectrum panel and seven analysis zones.
+    auto graph = juce::Rectangle<float>(20.0f, 130.0f, (float)getWidth() - 40.0f, 224.0f);
+    g.setColour(panel);
+    g.fillRoundedRectangle(graph, 9.0f);
+    g.setColour(muted);
     g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
-    g.drawText("SIGNAL MONITOR", 22, 115, 180, 16, juce::Justification::left);
-    const auto meterY = 138.0f;
-    const auto meterW = 180.0f;
-    drawMeter(g, { 22.0f, meterY, meterW, 72.0f }, "SUB  /  30–60 Hz", meters.subDb, -12.0f, -9.0f);
-    drawMeter(g, { 220.0f, meterY, meterW, 72.0f }, "PUNCH  /  60–120 Hz", meters.punchDb, -14.0f, -11.0f);
-    drawMeter(g, { 418.0f, meterY, 180.0f, 72.0f }, "TONE  /  120–800 Hz", meters.toneDb, -22.0f, -16.0f);
+    g.drawText("LIVE TONAL ZONES  /  BAND ENERGY ESTIMATE", 32, 139, 360, 17, juce::Justification::left);
 
-    g.setColour(juce::Colour(0xff8e9aaa));
-    g.drawText("SPECTRUM ZONES", 22, 224, 180, 16, juce::Justification::left);
-    const juce::String zones = "MUD " + juce::String(meters.mudDb, 1) + " dB     "
-        + "PRESENCE " + juce::String(meters.presenceDb, 1) + " dB     "
-        + "ATTACK " + juce::String(meters.attackDb, 1) + " dB";
-    g.setColour(juce::Colour(0xffd3dbe5));
-    g.setFont(juce::Font(juce::FontOptions(12.0f)));
-    g.drawText(zones, 22, 246, 570, 22, juce::Justification::left);
+    const float values[] = { meters.subDb, meters.punchDb - 2.0f, meters.punchDb, meters.mudDb, meters.mudDb - 3.0f, meters.presenceDb, meters.attackDb };
+    const char* hz[] = { "30–50", "50–85", "90–150", "200–350", "350–500", "700–1.5k", "2–4k" };
+    const char* names[] = { "SUB", "FUND.", "PUNCH", "MUD", "BOX", "PRESENCE", "BITE" };
+    const float low[] = { -12, -15, -14, -30, -34, -28, -30 };
+    const float high[] = { -9, -10, -8, -20, -24, -16, -18 };
+    const float gap = 7.0f;
+    const float left = 29.0f;
+    const float zoneW = (getWidth() - 58.0f - gap * 6.0f) / 7.0f;
+    const float zoneY = 164.0f;
+    const float zoneH = 177.0f;
+
+    juce::Path curve;
+    for (int i = 0; i < 7; ++i)
+    {
+        const float x = left + i * (zoneW + gap);
+        juce::Rectangle<float> z(x, zoneY, zoneW, zoneH);
+        g.setColour(juce::Colour(0xff292d34));
+        g.fillRoundedRectangle(z, 5.0f);
+        const bool ok = values[i] >= low[i] && values[i] <= high[i];
+        const auto c = ok ? green : (values[i] > high[i] ? red : amber);
+        g.setColour(muted);
+        g.setFont(juce::Font(juce::FontOptions(9.0f, juce::Font::bold)));
+        g.drawText(hz[i] + juce::String(" Hz"), x, zoneY + 7.0f, zoneW, 14.0f, juce::Justification::centred);
+        g.setColour(c);
+        g.fillRoundedRectangle(x + 8.0f, zoneY + 28.0f, zoneW - 16.0f, 4.0f, 2.0f);
+        g.setColour(juce::Colour(0xfff1f3f5));
+        g.setFont(juce::Font(juce::FontOptions(10.5f, juce::Font::bold)));
+        g.drawText(names[i], x + 2.0f, zoneY + 39.0f, zoneW - 4.0f, 16.0f, juce::Justification::centred);
+
+        const float norm = juce::jlimit(0.0f, 1.0f, (values[i] + 48.0f) / 48.0f);
+        const float barH = 65.0f * norm;
+        g.setColour(juce::Colour(0xff17191e));
+        g.fillRoundedRectangle(x + zoneW * 0.34f, zoneY + 112.0f, zoneW * 0.32f, 65.0f, 3.0f);
+        g.setColour(c.withAlpha(0.85f));
+        g.fillRoundedRectangle(x + zoneW * 0.34f, zoneY + 177.0f - barH, zoneW * 0.32f, barH, 3.0f);
+        const juce::Point<float> pt(x + zoneW * 0.5f, zoneY + 109.0f - norm * 56.0f);
+        if (i == 0) curve.startNewSubPath(pt); else curve.lineTo(pt);
+        g.setColour(juce::Colour(0xffdce3eb));
+        g.setFont(juce::Font(juce::FontOptions(9.0f)));
+        g.drawText(juce::String(values[i], 1), x, zoneY + 91.0f, zoneW, 14.0f, juce::Justification::centred);
+    }
+    g.setColour(blue.withAlpha(0.9f));
+    g.strokePath(curve, juce::PathStrokeType(1.4f));
+    g.setColour(juce::Colour(0xffdfe5ec));
+    g.setFont(juce::Font(juce::FontOptions(9.0f)));
+    g.drawText("Indicadores provisórios: bandas derivadas dos medidores DSP actuais; não são ainda análise FFT calibrada.", 30, 326, getWidth() - 60, 16, juce::Justification::left);
+
+    // Processing modules
+    const float moduleY = 366.0f;
+    const float moduleH = (float)getHeight() - moduleY - 74.0f;
+    const float moduleGap = 10.0f;
+    const float moduleW = (getWidth() - 40.0f - moduleGap * 2.0f) / 3.0f;
+    const char* moduleNames[] = { "SUB & FUNDAMENTAL", "CLEAN & PUNCH", "HARMONIC BITE" };
+    for (int i = 0; i < 3; ++i)
+    {
+        const float x = 20.0f + i * (moduleW + moduleGap);
+        g.setColour(panel);
+        g.fillRoundedRectangle(x, moduleY, moduleW, moduleH, 8.0f);
+        g.setColour(juce::Colour(0xffe4e8ed));
+        g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
+        g.drawText(moduleNames[i], x + 10.0f, moduleY + 9.0f, moduleW - 20.0f, 17.0f, juce::Justification::centred);
+    }
+
+    // Input / gain-reduction / output strip
+    const float stripY = (float)getHeight() - 57.0f;
+    g.setColour(panel);
+    g.fillRoundedRectangle(20.0f, stripY, getWidth() - 40.0f, 37.0f, 7.0f);
+    g.setColour(muted);
+    g.setFont(juce::Font(juce::FontOptions(10.0f, juce::Font::bold)));
+    g.drawText("IN  —  LIVE", 32, (int)stripY + 11, 120, 15, juce::Justification::left);
+    g.drawText("GR  —  DSP METER PENDING", getWidth() / 2 - 90, (int)stripY + 11, 180, 15, juce::Justification::centred);
+    g.drawText("OUT  " + juce::String(meters.peakDb, 1) + " dBFS", getWidth() - 160, (int)stripY + 11, 128, 15, juce::Justification::right);
 }
 
 void KAOMBO2AudioProcessorEditor::resized()
 {
-    title.setBounds(28, 22, 240, 38);
-    subtitle.setBounds(30, 58, 260, 18);
-    peakLabel.setBounds(430, 35, 160, 24);
-    const int y = 285, w = 88, gap = 12, start = 35;
-    juce::Slider* sliders[] = { &hpf, &sub, &mud, &harmonics, &drive, &output };
+    const int w = getWidth();
+    title.setBounds(28, 20, 330, 34);
+    subtitle.setBounds(30, 52, 300, 17);
+    peakLabel.setBounds(w - 190, 28, 160, 22);
+
+    const int moduleGap = 10;
+    const int moduleW = (w - 40 - moduleGap * 2) / 3;
+    const int moduleY = 366;
+    const int moduleH = getHeight() - moduleY - 74;
+    juce::Slider* sliders[] = { &sub, &hpf, &mud, &harmonics, &drive, &output };
     for (int i = 0; i < 6; ++i)
-        sliders[i]->setBounds(start + i * (w + gap), y, w, 125);
+    {
+        const int module = (i == 0 || i == 1) ? 0 : (i == 2 ? 1 : 2);
+        const int within = (i == 0 || i == 2 || i == 3) ? 0 : 1;
+        const int x = 20 + module * (moduleW + moduleGap) + 12 + within * ((moduleW - 32) / 2);
+        sliders[i]->setBounds(x, moduleY + 30, (moduleW - 34) / 2, juce::jmax(100, moduleH - 38));
+    }
 }
 
 void KAOMBO2AudioProcessorEditor::timerCallback()
 {
     meters = audioProcessor.getMeterSnapshot();
     peakLabel.setText("PEAK  " + juce::String(meters.peakDb, 1) + " dBFS", juce::dontSendNotification);
-    repaint(15, 105, getWidth() - 30, 170);
+    repaint();
 }
-
